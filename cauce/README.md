@@ -2,6 +2,20 @@
 
 Cauce combina dos formas de predecir el siguiente token. Un Transformer propone una distribución sobre el vocabulario. Un puntero reparte probabilidad entre los tokens ya leídos del mismo documento. Una puerta aprendida mezcla las dos distribuciones. Si un nombre aparece varias veces, el puntero suma la masa de cada aparición.
 
+## Cauce Léxico con caída en raíz · semilla 101
+
+**1,0365 BPB ponderado a 500 M de tokens**, con el mismo modelo, datos, pasos y FLOPs que Cauce Léxico. Solo cambia la forma de la caída del learning rate en el último cuarto (pasos 15.000–20.000, en `optim.py`). En lugar de bajar en línea recta hasta el suelo de 0,03, la escala de Muon y AdamW sigue 1 − √t desde la que tenía en el paso 15.000. Baja deprisa al principio del tramo y pasa más pasos con un lr pequeño.
+
+| Corte | ES | CA | GL | EU | Ponderado |
+|---:|---:|---:|---:|---:|---:|
+| 75 % (nuestra ejecución) | 0,9742 | 1,0832 | 1,1419 | 1,2597 | 1,0866 |
+| 100 %, recta (nuestra ejecución) | 0,9354 | 1,0360 | 1,0917 | 1,1968 | 1,0391 |
+| **100 %, raíz** | **0,9336** | **1,0334** | **1,0888** | **1,1933** | **1,0365** |
+
+La ejecución se hizo en una RTX 5060 Ti con micro-lotes de 5 filas. Los primeros 15.000 pasos son idénticos en las dos recetas. Por eso los cortes del 10 al 75 % son los de nuestra ejecución de la receta original, y las variantes del último tramo se entrenaron reanudando su `resume.pt` del paso 15.000. Al terminar el tramo con la receta original se obtiene la misma puntuación que la ejecución completa en una validación propia: 0,947598 frente a 0,947576 en 1.024 filas del final del dataset, que no se usan para entrenar.
+
+En esa validación propia la raíz da 0,944900 de media en dos ejecuciones, frente a 0,947587 de la recta, con un ruido entre repeticiones de 0,00002. Con la misma validación, terminar en coseno empeora (+0,0010), igual que subir el suelo a 0,1 (+0,0017). Bajarlo a 0 apenas cambia (+0,0002). El examen solo se usó para puntuar el modelo final.
+
 ## Cauce Léxico · semilla 101
 
 **1,0387 BPB ponderado a 500 M de tokens.** Son 0,1301 BPB menos que el GPT-98M (−11,13 %) y 0,0074 menos que Cauce Libre con la misma semilla. El cambio combina memoria de pares, una puntuación de copia más concentrada, el tamaño del lote y la media de pesos. El resultado corresponde a la receta completa.

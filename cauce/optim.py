@@ -1,4 +1,6 @@
 """Muon por grupos de igual forma y AdamW para embeddings, escalas y copia."""
+import math
+
 import torch
 
 NS = 5
@@ -31,6 +33,10 @@ class Optim:
         if self.lexico:
             warm, ramp = 30, 1000
         scale = min((i+1)/warm, 1., .03 + .97*(1-i/(steps-1))/.45)
+        if self.lexico and i >= (tramo := 3*steps//4):
+            # Último cuarto: de la escala del paso 3/4 al suelo de 0,03 con forma 1 - √t en lugar de recta.
+            s0 = .03 + .97*(1-tramo/(steps-1))/.45
+            scale = .03 + (s0-.03)*(1-math.sqrt((i-tramo)/(steps-1-tramo)))
         for group in self.adam.param_groups:
             group["lr"] = group["peak"] * scale
         self.adam.step()
